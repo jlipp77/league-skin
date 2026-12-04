@@ -857,3 +857,27 @@ img.standingslogo { width: auto !important; height: auto !important; max-width: 
   td[id^="division"] { text-align: left; }
   img.standingslogo { margin: 0 !important; position: sticky; left: 12px; max-width: calc(100vw - 80px) !important; max-height: 150px !important; }
 }
+
+/* ---------- Live Scoring (ajax_ls) ----------
+   MFL lays this page out as one big table and reflows it for phones itself.
+   Keep the colors, but don't force row heights, padding or no-wrap on it. */
+#ajax_ls table.report td, #ajax_ls table.report th {
+  height: auto !important; padding: 3px 4px !important; white-space: normal !important; min-width: 0 !important;
+}
+#ajax_ls table.report { box-shadow: none; }
+@media (max-width: 768px) {
+  #ajax_ls, #ajax_ls #contentframe, #ajax_ls #withmenus { padding-left: 0 !important; padding-right: 0 !important; margin-left: 0 !important; margin-right: 0 !important; }
+  #ajax_ls table.report { width: 100% !important; border-left: 0 !important; border-right: 0 !important; border-radius: 0; font-size: 14px; }
+  #ajax_ls table.report td, #ajax_ls table.report th { padding: 2px 3px !important; }
+  #ajax_ls #other_games td { padding: 2px !important; }
+}
+/* Rosters on phones: let long names wrap so the pinned player column doesn't fill the screen
+   (leagues with salary/contract columns scroll sideways). */
+@media (max-width: 768px) {
+  .lg-scroll > table.lg-data td.player { white-space: normal !important; width: 150px; min-width: 150px !important; max-width: 160px; }
+  td.player .lg-pname { white-space: normal; line-height: 1.25; }
+}
+/* Don't double the side padding when MFL nests #contentframe inside .pagebody; tighter on phones. */
+.pagebody #contentframe { padding-left: 0; padding-right: 0; }
+@media (max-width: 768px) { .pagebody { padding-left: 10px; padding-right: 10px; } }
+#ajax_ls table.report > tbody > tr > td, #ajax_ls table.report > tr > td { vertical-align: top; }
