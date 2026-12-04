@@ -301,6 +301,8 @@
     (root || document).querySelectorAll("table.report, table.homepagemodule, table.lg-table").forEach(function (t) {
       if (t.parentElement && t.parentElement.classList.contains("lg-scroll")) return;
       if (t.closest(".lg-scroll, .lg-ticker")) return;
+      // Live Scoring (ajax_ls) is one big layout table that MFL reflows for phones itself: leave it alone.
+      if (t.closest("#ajax_ls")) return;
       // Only wrap top-level data tables (not tables nested inside layout tables' cells that are themselves wrapped).
       // Tables with column headers are data (keep rows on one line, scroll sideways on phones);
       // tables without are text boxes (let them wrap).
@@ -350,11 +352,13 @@
   function addPhotos(root) {
     var mode = C.playerPhotos;
     if (!mode || (mode === "rosters" && !ROSTER_PAGE)) return;
-    (root || document).querySelectorAll('table.report td a[href*="P="]').forEach(function (a) {
+    (root || document).querySelectorAll('table.report td a[href*="P="], table.report td a[href*="launch_player_modal"]').forEach(function (a) {
       if (a.dataset.lgPhoto) return;
       a.dataset.lgPhoto = "1";
-      var m = (a.getAttribute("href") || "").match(/[?&]P=(\d+)/);
-      if (!m || !/(^|\/)player\?/.test(a.getAttribute("href"))) return;   // player page links only
+      var href = a.getAttribute("href") || "";
+      // Player page links (player?L=..&P=123) or MFL's pop-up player card (javascript:launch_player_modal('L','123'))
+      var m = /(^|\/)player\?/.test(href) ? href.match(/[?&]P=(\d+)/) : href.match(/launch_player_modal\(\s*'[^']*'\s*,\s*'(\d+)'/);
+      if (!m) return;
       var cell = a.closest("td");
       if (!cell || cell.querySelector(".lg-pphoto, img.playerPhoto")) return;
       var txt = a.textContent.trim();
@@ -392,6 +396,12 @@
   // ---------- Boot ----------
   function boot() {
     document.documentElement.classList.add("lg-skin");
+    // MFL prints a header message inside .pagebody, below its own page title. Lift the ticker and
+    // banner to the very top of the page so they run full width on every screen size.
+    ["lg-header", "ticker"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && el.parentNode !== document.body) document.body.insertBefore(el, document.body.firstChild);
+    });
     var host = buildHeader();
     var nav = findNav();
     if (nav) { nav.classList.add("lg-nav"); markActive(nav); addHistoryLink(nav); placeNav(nav, host); }
