@@ -1,0 +1,14 @@
+{
+  "_readme": "League history for the History & Trophies page and the footer's Defending Champion card. Each new season, add one entry to \"seasons\" (e.g. {\"year\": 2026, \"champion\": {\"owner\": \"0003\", \"team\": \"House of Gucci\"}}). Owner keys match the \"owners\" list; franchiseId pulls the team's MFL logo. Optional extras (runnerUp, finalScore, standings, records, rivalries, lastPlace) are documented in README.md and only appear if filled in.",
+
+  "owners": {
+    "0001": { "franchiseId": "0001" }
+  },
+
+  "seasons": [
+    {
+      "year": 2025,
+      "champion": { "owner": "0001", "team": "Targaryen Dynasty" }
+    }
+  ]
+}

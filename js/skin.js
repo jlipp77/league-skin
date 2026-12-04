@@ -1,0 +1,412 @@
+/*
+ * League skin: header, mobile nav, footer, table fixes, franchise icons,
+ * plus shared MFL API helpers (window.LG) used by ticker.js and history.js.
+ * Restyle only: nothing native is removed or rebuilt.
+ */
+(function () {
+  "use strict";
+  var C = window.LEAGUE_SKIN || {};
+
+  // ---------- Asset base (folder this script was loaded from, minus /js/) ----------
+  var me = document.currentScript || (function () {
+    var s = document.getElementsByTagName("script");
+    for (var i = s.length - 1; i >= 0; i--) if (/\/skin(\.[\w-]+)?\.js/.test(s[i].src)) return s[i];
+  })();
+  var BASE = C.assetBase || (me && me.src ? me.src.replace(/js\/[^\/]*$/, "") : "./");
+
+  // ---------- League id / year / franchise detection ----------
+  function detectYear() {
+    if (C.year) return String(C.year);
+    var m = location.pathname.match(/^\/(\d{4})\//);
+    if (m) return m[1];
+    if (typeof window.year !== "undefined") return String(window.year);
+    return String(new Date().getFullYear());
+  }
+  function detectLeague() {
+    if (C.leagueId) return String(C.leagueId);
+    var q = new URLSearchParams(location.search).get("L");
+    if (q) return q;
+    var m = location.pathname.match(/\/(?:home|options|standings|[a-z_]+)\/(\d{3,})/);
+    if (m) return m[1];
+    if (typeof window.league_id !== "undefined") return String(window.league_id);
+    return null;
+  }
+  var YEAR = detectYear();
+  var LEAGUE = detectLeague();
+  var MY_FID = (typeof window.franchise_id === "string" && /^\d{4}$/.test(window.franchise_id)) ? window.franchise_id : null;
+
+  // ---------- API ----------
+  function arr(x) { return x == null ? [] : Array.isArray(x) ? x : [x]; }
+  var cache = {};
+  function api(type, params, opts) {
+    params = params || {};
+    opts = opts || {};
+    var key = type + JSON.stringify(params);
+    if (!opts.fresh && cache[key]) return cache[key];
+    var p;
+    if (typeof window.LG_MOCK === "function") {                // demo/testing hook
+      p = Promise.resolve().then(function () { return window.LG_MOCK(type, params); });
+    } else {
+      if (!LEAGUE) return Promise.reject(new Error("No league id"));
+      var qs = new URLSearchParams(Object.assign({ TYPE: type, L: LEAGUE, JSON: 1 }, params));
+      // Relative, same-origin URL: uses the visitor's own MFL session. No API key.
+      p = fetch("/" + YEAR + "/export?" + qs.toString(), { credentials: "same-origin" })
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function (j) { if (j && j.error) throw new Error(j.error.$t || "MFL error"); return j; });
+    }
+    p = p.catch(function (e) { delete cache[key]; throw e; });
+    cache[key] = p;
+    return p;
+  }
+
+  var franchisesP = null;
+  function franchises() {
+    if (!franchisesP) {
+      franchisesP = api("league").then(function (j) {
+        var map = {};
+        arr(j && j.league && j.league.franchises && j.league.franchises.franchise).forEach(function (f) {
+          map[f.id] = { id: f.id, name: f.name || ("Team " + f.id), icon: f.icon || f.logo || "", abbrev: f.abbrev || "" };
+        });
+        return map;
+      }).catch(function () { franchisesP = null; return {}; });
+    }
+    return franchisesP;
+  }
+
+  function initials(name) {
+    var w = String(name || "?").replace(/[^A-Za-z0-9 ]/g, " ").trim().split(/\s+/).filter(Boolean);
+    if (!w.length) return "?";
+    if (w.length === 1) return w[0].slice(0, 2).toUpperCase();
+    return (w[0][0] + w[1][0]).toUpperCase();
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  // Franchise icon HTML: MFL icon, or initials in a navy circle.
+  function iconHTML(f, name) {
+    var nm = (f && f.name) || name || "";
+    if (f && f.icon) {
+      return '<img class="lg-ficon" src="' + esc(f.icon) + '" alt="" loading="lazy" ' +
+        'onerror="this.outerHTML=\'<span class=&quot;lg-ficon&quot; aria-hidden=&quot;true&quot;>' + esc(initials(nm)) + '</span>\'">';
+    }
+    return '<span class="lg-ficon" aria-hidden="true">' + esc(initials(nm)) + "</span>";
+  }
+  function fmtScore(n) {
+    var v = Number(n);
+    if (!isFinite(v)) return "0.0";
+    return v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+  }
+  function tpl(s, vars) { return String(s).replace(/\{(\w)\}/g, function (_, k) { return vars[k] != null ? vars[k] : ""; }); }
+
+  // Logged-in franchise: page global first, else the myleagues export.
+  var myFidP = MY_FID ? Promise.resolve(MY_FID) :
+    (typeof window.LG_MOCK === "function" ? api("myleagues") : (LEAGUE ? api("myleagues", { YEAR: YEAR }) : Promise.reject()))
+      .then(function (j) {
+        var hit = arr(j && j.leagues && j.leagues.league).filter(function (l) {
+          if (String(l.league_id || l.id || "") === String(LEAGUE)) return true;
+          return new RegExp("(/home/|[?&]L=)" + LEAGUE + "(\\D|$)").test(l.url || "");
+        })[0];
+        return hit && hit.franchise_id ? hit.franchise_id : null;
+      }).catch(function () { return null; });
+
+  window.LG = {
+    config: C, base: BASE, year: YEAR, league: LEAGUE,
+    api: api, arr: arr, franchises: franchises, myFranchise: function () { return myFidP; },
+    iconHTML: iconHTML, initials: initials, esc: esc, fmtScore: fmtScore, tpl: tpl
+  };
+
+  // ---------- Header ----------
+  function buildHeader() {
+    var host = document.getElementById("lg-header");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "lg-header";
+      var t = document.getElementById("ticker");
+      if (t && t.parentNode) t.parentNode.insertBefore(host, t.nextSibling);
+      else document.body.insertBefore(host, document.body.firstChild);
+    }
+    var home = LEAGUE ? "/" + YEAR + "/home/" + LEAGUE : "/";
+    var meta =
+        '<div class="lg-header__meta">' +
+          '<span class="lg-header__week" hidden></span>' +
+          '<div class="lg-header__team" hidden><span class="lg-header__team-name"></span><span class="lg-header__team-rec"></span></div>' +
+          '<button class="lg-burger" type="button" aria-label="Menu" aria-expanded="false"><span></span></button>' +
+        "</div>";
+    var brand = C.bannerImage ?
+        '<a href="' + home + '"><img class="lg-header__banner" src="' + esc(asset(C.bannerImage)) + '" alt="' + esc(C.leagueName) + '"></a>' :
+        '<a class="lg-header__brand" href="' + home + '">' +
+          '<img class="lg-header__logo" src="' + BASE + 'img/logo.svg" alt="" width="128" height="128" ' +
+            'onerror="this.onerror=null;this.src=\'' + BASE + 'img/logo.png\'">' +
+          '<span class="lg-header__words">' +
+            '<span class="lg-header__name">' + esc(C.leagueName) + "</span>" +
+            '<span class="lg-header__tag">' + esc(C.tagline || ("Est. " + C.founded)) + "</span>" +
+          "</span>" +
+        "</a>";
+    host.innerHTML =
+      '<header class="lg-header' + (C.bannerImage ? " lg-header--image" : "") + '">' + brand + meta + "</header>" +
+      buildIcons();
+    markActive(host.querySelector(".lg-icons"));
+
+    // Week
+    api("liveScoring").then(function (j) {
+      var w = j && j.liveScoring && j.liveScoring.week;
+      if (w) { var el = host.querySelector(".lg-header__week"); el.textContent = "WEEK " + w; el.hidden = false; }
+    }).catch(function () {});
+
+    // Team name + record
+    Promise.all([myFidP, franchises()]).then(function (r) {
+      var fid = r[0], fr = r[1];
+      if (!fid || !fr[fid]) return;
+      var box = host.querySelector(".lg-header__team");
+      box.querySelector(".lg-header__team-name").textContent = fr[fid].name;
+      box.hidden = false;
+      return api("leagueStandings").then(function (j) {
+        var row = arr(j && j.leagueStandings && j.leagueStandings.franchise).filter(function (f) { return f.id === fid; })[0];
+        if (!row) return;
+        var w = row.h2hw || 0, l = row.h2hl || 0, t = Number(row.h2ht || 0);
+        box.querySelector(".lg-header__team-rec").textContent = w + "–" + l + (t ? "–" + t : "");
+      });
+    }).catch(function () {});
+
+    // Burger toggles MFL's own menu on mobile
+    var burger = host.querySelector(".lg-burger");
+    burger.addEventListener("click", function () {
+      var open = document.documentElement.classList.toggle("lg-nav-open");
+      burger.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    return host;
+  }
+
+  // Asset path: absolute URLs as-is, otherwise relative to the skin's folder.
+  function asset(p) { return /^(https?:)?\/\//.test(p) ? p : BASE + String(p).replace(/^\//, ""); }
+  // Link: "history" means the History page; {Y}/{L} filled in.
+  function link(h) {
+    if (h === "history") return C.historyPageUrl ? tpl(C.historyPageUrl, { Y: YEAR, L: LEAGUE }) : null;
+    return tpl(h, { Y: YEAR, L: LEAGUE });
+  }
+
+  // ---------- Icon button row ----------
+  // Simple line icons (24x24, stroked), drawn for this skin.
+  var ICONS = {
+    myteam:    '<path d="M8 3 4 5.5 2.5 10l3 1.3V21h13v-9.7l3-1.3L20 5.5 16 3c-.6 1.7-2.2 3-4 3s-3.4-1.3-4-3Z"/><path d="M10 13h4M12 13v4"/>',
+    lineup:    '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="m8.5 10 1.5 1.5L13 8.5M8.5 16l1.5 1.5 3-3M15 10.5h1.5M15 16.5h1.5"/>',
+    scores:    '<rect x="2.5" y="5" width="19" height="13" rx="2"/><path d="M8 21h8M12 18v3"/><path d="M6 14l2.5-3 2.5 2 3-4 4 5"/>',
+    standings: '<path d="M4 20h16"/><rect x="5" y="11" width="3.5" height="9"/><rect x="10.25" y="6" width="3.5" height="14"/><rect x="15.5" y="14" width="3.5" height="6"/>',
+    trades:    '<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>',
+    adddrop:   '<circle cx="9" cy="8" r="4"/><path d="M2.5 20c.6-3.4 3.3-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><path d="M19 7v6M16 10h6"/>',
+    rosters:   '<circle cx="8" cy="8.5" r="3.2"/><circle cx="16.5" cy="9.5" r="2.6"/><path d="M2.5 19.5c.5-3 2.8-5 5.5-5s5 2 5.5 5M14 14.6c.8-.4 1.6-.6 2.5-.6 2.4 0 4.3 1.7 4.8 4.5"/>',
+    schedule:  '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2"/>',
+    players:   '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5.5 5.5"/>',
+    draft:     '<path d="M5 20V4h10l4 4v12Z"/><path d="M15 4v4h4M8.5 12h7M8.5 16h5"/>',
+    ir:        '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 8v8M8 12h8"/>',
+    history:   '<path d="M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M7 6H4c0 3 1.3 5 3.5 5.5M17 6h3c0 3-1.3 5-3.5 5.5M12 14v3.5M8.5 21h7l-.8-3.5H9.3Z"/>',
+    news:      '<rect x="3" y="4.5" width="15" height="15" rx="1.5"/><path d="M18 8h3v9.5a2 2 0 0 1-4 0M6.5 8.5h8M6.5 12h8M6.5 15.5h5"/>'
+  };
+  function buildIcons() {
+    var items = (C.iconButtons || []).map(function (b) {
+      var href = link(b.href);
+      if (!href) return "";
+      return '<a href="' + esc(href) + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[b.icon] || ICONS.news) + "</svg><span>" + esc(b.label) + "</span></a>";
+    }).join("");
+    return items ? '<nav class="lg-icons" aria-label="Shortcuts">' + items + "</nav>" : "";
+  }
+
+  // ---------- MFL nav ----------
+  function findNav() {
+    var sels = C.navSelectors || [];
+    for (var i = 0; i < sels.length; i++) {
+      var el = document.querySelector(sels[i]);
+      if (el && !el.closest(".lg-header, .lg-icons, #ticker") && el.querySelector("a")) return el;
+    }
+    return null;
+  }
+  function markActive(root) {
+    if (!root) return;
+    var here = location.pathname + location.search;
+    root.querySelectorAll("a[href]").forEach(function (a) {
+      var h = a.getAttribute("href");
+      if (!h || h.charAt(0) === "#" || /^javascript:/i.test(h)) return;
+      try {
+        var u = new URL(a.href, location.href);
+        if (u.pathname + u.search === here) a.classList.add("is-active");
+      } catch (e) {}
+    });
+  }
+  // MFL prints its menu above the custom header. Move it under the banner + icon row
+  // so the order is: ticker, banner, icons, menu. Nothing is removed.
+  function placeNav(nav, host) {
+    if (!nav || !host || !host.parentNode) return;
+    if (nav.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING) host.parentNode.insertBefore(nav, host.nextSibling);
+    var t = document.getElementById("ticker");
+    if (t && t.parentNode === host.parentNode && (host.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING)) host.parentNode.insertBefore(t, host);
+  }
+  function addHistoryLink(nav) {
+    var href = link("history");
+    if (!href || !nav) return;
+    var ul = nav.matches("ul") ? nav : nav.querySelector("ul");
+    if (!ul) return;
+    var li = document.createElement("li");
+    li.innerHTML = '<a class="no-sub" href="' + esc(href) + '">History</a>';
+    ul.appendChild(li);
+  }
+
+  // ---------- Sitemap footer ----------
+  function buildFooter() {
+    if (document.querySelector(".lg-footer")) return;
+    var f = document.createElement("footer");
+    f.className = "lg-footer";
+    var cols = (C.footerLinks || []).map(function (col) {
+      var lis = (col.links || []).map(function (l) {
+        var h = link(l[1]);
+        return h ? '<li><a href="' + esc(h) + '">' + esc(l[0]) + "</a></li>" : "";
+      }).join("");
+      return lis ? '<div><h4 class="lg-footer__h">' + esc(col.title) + "</h4><ul>" + lis + "</ul></div>" : "";
+    }).join("");
+    f.innerHTML =
+      '<div class="lg-footer__inner">' +
+        '<div class="lg-footer__champbox"></div>' +
+        '<div class="lg-footer__cols">' + cols + "</div>" +
+      "</div>" +
+      '<div class="lg-footer__bar">' + esc(C.leagueName) + " · Est. " + esc(C.founded) + "</div>";
+    document.body.appendChild(f);
+    if (C.footerChampion === false) return;
+
+    var box = f.querySelector(".lg-footer__champbox");
+    var src = C.historyJson ? asset(C.historyJson) : BASE + "data/history.json";
+    Promise.all([
+      fetch(src, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }),
+      franchises()
+    ]).then(function (r) {
+      var H = r[0], fr = r[1], owners = H.owners || {};
+      var s = arr(H.seasons).filter(function (x) { return x.champion; }).sort(function (a, b) { return b.year - a.year; })[0];
+      if (!s) return;
+      var o = owners[s.champion.owner] || {};
+      var fobj = (o.franchiseId && fr[o.franchiseId]) || { name: s.champion.team };
+      var hist = link("history");
+      var tag = hist ? "a" : "div";
+      box.innerHTML = '<h4 class="lg-footer__h">Defending Champion</h4>' +
+        "<" + tag + ' class="lg-footer__champ"' + (hist ? ' href="' + esc(hist) + '"' : "") + ">" + iconHTML(fobj, s.champion.team) +
+          '<span><span class="lg-footer__champ-year">' + esc(s.year) + " Champion</span>" +
+          '<span class="lg-footer__champ-team">' + esc(s.champion.team) + "</span>" +
+          (o.name ? '<span class="lg-footer__champ-owner">' + esc(o.name) + "</span>" : "") + "</span>" +
+        "</" + tag + ">" +
+        (hist ? '<a class="lg-footer__more" href="' + esc(hist) + '">Hall of Champions →</a>' : "");
+    }).catch(function () {});
+  }
+
+  // ---------- Tables ----------
+  function wrapTables(root) {
+    (root || document).querySelectorAll("table.report, table.homepagemodule, table.lg-table").forEach(function (t) {
+      if (t.parentElement && t.parentElement.classList.contains("lg-scroll")) return;
+      if (t.closest(".lg-scroll, .lg-ticker")) return;
+      // Only wrap top-level data tables (not tables nested inside layout tables' cells that are themselves wrapped).
+      // Tables with column headers are data (keep rows on one line, scroll sideways on phones);
+      // tables without are text boxes (let them wrap).
+      var hasHead = Array.prototype.some.call(t.rows, function (r) { return r.parentNode.closest("table") === t && r.querySelector(":scope > th"); });
+      if (hasHead) t.classList.add("lg-data");
+      var w = document.createElement("div");
+      w.className = "lg-scroll";
+      t.parentNode.insertBefore(w, t);
+      w.appendChild(t);
+    });
+  }
+  var FID_RE = /(?:[?&]F=|franchise_)(\d{4})\b/;
+  function fidOf(a) {
+    var m = (a.getAttribute("href") || "").match(FID_RE) || (a.getAttribute("class") || "").match(FID_RE);
+    return m ? m[1] : null;
+  }
+  function highlightMine(root) {
+    myFidP.then(function (fid) {
+      if (!fid) return;
+      (root || document).querySelectorAll("table.report tr, table.homepagemodule tr, table.lg-table tr").forEach(function (tr) {
+        if (tr.classList.contains("lg-mine")) return;
+        var links = tr.querySelectorAll("a[href], a[class]");
+        for (var i = 0; i < links.length; i++) if (fidOf(links[i]) === fid) { tr.classList.add("lg-mine"); break; }
+        if (tr.classList.contains("myfranchise")) tr.classList.add("lg-mine");
+      });
+    });
+  }
+  function addIcons(root) {
+    if (C.franchiseIcons === false) return;
+    franchises().then(function (fr) {
+      (root || document).querySelectorAll("table.report td a, table.homepagemodule td a").forEach(function (a) {
+        if (a.dataset.lgIcon) return;
+        a.dataset.lgIcon = "1";
+        var fid = fidOf(a);
+        if (!fid || !fr[fid]) return;
+        var cell = a.closest("td");
+        if (a.querySelector("img") || (cell && cell.querySelector("img, .lg-ficon"))) return;
+        var txt = a.textContent.trim();
+        if (!txt || txt.length < 2) return;
+        a.insertAdjacentHTML("afterbegin", iconHTML(fr[fid], txt));
+      });
+    });
+  }
+  // ---------- Player photos ----------
+  var ROSTER_PAGE = /[?&]O=(07|01)(&|$)/.test(location.search) || /\/roster/.test(location.pathname);
+  var TEAM_POS = /position_(coach|def|off|st|tmdl|tmlb|tmdb|tmqb|tmrb|tmwr|tmte|tmpk|tmpn)\b/i;
+  function addPhotos(root) {
+    var mode = C.playerPhotos;
+    if (!mode || (mode === "rosters" && !ROSTER_PAGE)) return;
+    (root || document).querySelectorAll('table.report td a[href*="P="]').forEach(function (a) {
+      if (a.dataset.lgPhoto) return;
+      a.dataset.lgPhoto = "1";
+      var m = (a.getAttribute("href") || "").match(/[?&]P=(\d+)/);
+      if (!m || !/(^|\/)player\?/.test(a.getAttribute("href"))) return;   // player page links only
+      var cell = a.closest("td");
+      if (!cell || cell.querySelector(".lg-pphoto, img.playerPhoto")) return;
+      var txt = a.textContent.trim();
+      // MFL link text: "Last, First TEAM POS"
+      var tm = txt.match(/\s([A-Z]{2,3})\s+\S+\s*$/);
+      var isTeam = TEAM_POS.test(a.getAttribute("class") || "");
+      var src = isTeam ? (tm && C.teamPhotoUrl ? tpl(C.teamPhotoUrl, { T: tm[1] }) : "") : tpl(C.playerPhotoUrl || "", { P: m[1] });
+      var parts = txt.replace(/\s+[A-Z]{2,3}\s+\S+\s*$/, "").split(",");
+      var ini = ((parts[1] || "").trim().charAt(0) + (parts[0] || "").trim().charAt(0)).toUpperCase() || "?";
+      var wrap = document.createElement("span");
+      wrap.className = "lg-pphoto" + (isTeam ? " lg-pphoto--team" : "");
+      wrap.setAttribute("aria-hidden", "true");
+      if (src) {
+        var img = new Image();
+        img.loading = "lazy"; img.decoding = "async"; img.alt = ""; img.width = 40; img.height = 40;
+        img.onerror = function () { wrap.textContent = ini; wrap.classList.add("lg-pphoto--ini"); };
+        img.src = src;
+        wrap.appendChild(img);
+      } else { wrap.textContent = ini; wrap.classList.add("lg-pphoto--ini"); }
+      // Photo + name side by side (a flex span, so the table cell itself stays a normal cell)
+      // The name keeps whatever MFL prints after it (injury tag, news icon…) on the same line.
+      var row = document.createElement("span");
+      row.className = "lg-pcell";
+      var name = document.createElement("span");
+      name.className = "lg-pname";
+      a.parentNode.insertBefore(row, a);
+      while (row.nextSibling) name.appendChild(row.nextSibling);
+      row.appendChild(wrap);
+      row.appendChild(name);
+    });
+  }
+
+  function enhance(root) { wrapTables(root); highlightMine(root); addIcons(root); addPhotos(root); }
+
+  // ---------- Boot ----------
+  function boot() {
+    document.documentElement.classList.add("lg-skin");
+    var host = buildHeader();
+    var nav = findNav();
+    if (nav) { nav.classList.add("lg-nav"); markActive(nav); addHistoryLink(nav); placeNav(nav, host); }
+    buildFooter();
+    enhance(document);
+    // MFL loads some content after page load (tabs, modules): enhance that too.
+    if ("MutationObserver" in window) {
+      var pending = false;
+      new MutationObserver(function () {
+        if (pending) return;
+        pending = true;
+        setTimeout(function () { pending = false; enhance(document); }, 250);
+      }).observe(document.body, { childList: true, subtree: true });
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
