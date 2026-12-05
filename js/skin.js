@@ -6,8 +6,6 @@
 (function () {
   "use strict";
   var C = window.LEAGUE_SKIN || {};
-  // Hidden helper frame (win probability reader below): don't skin it.
-  if (window.top !== window && /PRINTER=1/.test(location.search) && /lgwp=1/.test(location.search)) return;
 
   // ---------- Asset base (folder this script was loaded from, minus /js/) ----------
   var me = document.currentScript || (function () {
@@ -492,20 +490,50 @@
   }
 
   // ---------- Win probability on the MFLScripts scoreboard ----------
-  // The add-on has no win %. MFL computes its own on the printer-friendly Live Scoring page
-  // (no ads there): load that in a hidden same-origin frame and copy the two numbers over.
-  var wp = { key: null, frame: null, timer: null, vals: null, last: 0 };
-  function wpTeams() {
-    var box = document.getElementById("LSscoringBox");
-    if (!box) return null;
-    var a = box.querySelector(".franchise-box.teamAway"), h = box.querySelector(".franchise-box.teamHome");
-    var fa = a && (a.id.match(/franchise_(\d{4})/) || [])[1], fh = h && (h.id.match(/franchise_(\d{4})/) || [])[1];
-    return fa && fh ? { a: fa, h: fh, ea: a, eh: h } : null;
+  // Built from the add-on's own numbers (its "Current Projection", live score and minutes left),
+  // so the % always agrees with the projections shown everywhere else on the site.
+  // Model: each team's final score ~ Normal(projection, variance), where the variance shrinks as
+  // game minutes run out (about 25 pts std. dev. for a full ~110-pt week). Win % = P(away > home).
+  var WP_VAR_PER_PT = 5.7;
+  function num(el) { var v = el ? parseFloat(String(el.textContent).replace(/[^\d.\-]/g, "")) : NaN; return isFinite(v) ? v : NaN; }
+  function wpSide(box) {
+    var starters = box;   // starters come first in the box, so querySelector finds their totals before the bench's
+    var proj = num(starters.querySelector(".lsPPTotalsPts"));
+    var score = num(box.querySelector(".franchise-score"));
+    if (!isFinite(score)) score = num(starters.querySelector(".lsTotalsDivPts"));
+    if (!isFinite(score)) score = 0;
+    if (!isFinite(proj)) {   // fallback: add up the starters' projections
+      var sum = 0, any = false;
+      box.querySelectorAll(".player-row").forEach(function (r) {
+        if (r.closest(".players-bench")) return;
+        var v = num(r.querySelector(".player-projected-score")); if (isFinite(v)) { sum += v; any = true; }
+      });
+      proj = any ? sum : NaN;
+    }
+    var pmr = num(box.querySelector(".players-playingMin-val"));
+    var n = [].filter.call(box.querySelectorAll(".player-row"), function (r) { return !r.closest(".players-bench"); }).length;
+    var frac = (isFinite(pmr) && n) ? Math.max(0, Math.min(1, pmr / (60 * n))) : 1;
+    return { proj: proj, score: score, frac: frac };
   }
-  function wpPaint() {
-    var t = wpTeams();
-    if (!t || !wp.vals || wp.vals.key !== t.a + "_" + t.h) return;
-    [[t.ea, wp.vals.a], [t.eh, wp.vals.h]].forEach(function (p) {
+  function normCdf(z) {   // Abramowitz-Stegun approximation
+    var t = 1 / (1 + 0.2316419 * Math.abs(z));
+    var d = 0.3989423 * Math.exp(-z * z / 2);
+    var p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+    return z > 0 ? 1 - p : p;
+  }
+  function winProb() {
+    var box = document.getElementById("LSscoringBox");
+    if (!box) return;
+    var ea = box.querySelector(".franchise-box.teamAway"), eh = box.querySelector(".franchise-box.teamHome");
+    if (!ea || !eh) return;
+    var A = wpSide(ea), H = wpSide(eh);
+    if (!isFinite(A.proj) || !isFinite(H.proj)) return;
+    var v = WP_VAR_PER_PT * (Math.max(A.proj, 0) * A.frac + Math.max(H.proj, 0) * H.frac);
+    var diff = A.proj - H.proj, pa;
+    if (v < 0.01) pa = diff > 0 ? 1 : diff < 0 ? 0 : 0.5;
+    else pa = normCdf(diff / Math.sqrt(v));
+    var ra = Math.round(pa * 1000) / 10, rh = Math.round((100 - ra) * 10) / 10;   // one decimal: close games still show a leader
+    [[ea, ra.toFixed(1) + "%"], [eh, rh.toFixed(1) + "%"]].forEach(function (p) {
       var host = p[0].querySelector(".scoresContainer") || p[0];
       var el = host.querySelector(".lg-winprob");
       if (!el) {
@@ -519,40 +547,7 @@
       if (b.textContent !== p[1]) b.textContent = p[1];
     });
   }
-  function wpFetch(t) {
-    var key = t.a + "_" + t.h;
-    wp.key = key; wp.last = Date.now();
-    if (wp.frame) wp.frame.remove();
-    var f = document.createElement("iframe");
-    f.setAttribute("aria-hidden", "true"); f.tabIndex = -1;
-    f.style.cssText = "position:absolute;left:-9999px;top:0;width:800px;height:600px;border:0;visibility:hidden";
-    f.src = "/" + YEAR + "/ajax_ls?L=" + LEAGUE + "&PRINTER=1&lgwp=1&FRANCHISES=" + key;
-    wp.frame = f;
-    var tries = 0;
-    clearInterval(wp.timer);
-    wp.timer = setInterval(function () {
-      tries++;
-      var d; try { d = f.contentDocument; } catch (e) { d = null; }
-      var ea = d && d.getElementById("winprob_away"), eh = d && d.getElementById("winprob_home");
-      var va = ea && ea.textContent.trim(), vh = eh && eh.textContent.trim();
-      if (va && vh && /^\d+(\.\d+)?%$/.test(va) && /^\d+(\.\d+)?%$/.test(vh) && wp.key === key) {
-        clearInterval(wp.timer);
-        wp.vals = { key: key, a: va, h: vh };
-        wpPaint();
-        f.remove(); if (wp.frame === f) wp.frame = null;
-      } else if (tries > 40) { clearInterval(wp.timer); f.remove(); if (wp.frame === f) wp.frame = null; }
-    }, 500);
-    document.body.appendChild(f);
-  }
-  function winProb() {
-    var t = wpTeams();
-    if (!t) return;
-    var key = t.a + "_" + t.h;
-    wpPaint();
-    // New matchup picked, or refresh every 2 minutes (scores change during games).
-    if (key !== wp.key || Date.now() - wp.last > 120000) wpFetch(t);
-  }
-  setInterval(function () { if (!document.hidden) winProb(); }, 30000);
+  setInterval(function () { if (!document.hidden) winProb(); }, 15000);
 
   function enhance(root) { wrapTables(root); highlightMine(root); addIcons(root); addPhotos(root); liveDuel(); retargetLiveScoring(); winProb(); fitSoon(); }
 
