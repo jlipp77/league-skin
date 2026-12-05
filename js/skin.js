@@ -33,7 +33,9 @@
   }
   var YEAR = detectYear();
   var LEAGUE = detectLeague();
+  // Signed-in owner's team. The commissioner account shows up as "0000": use commissionerTeam for it.
   var MY_FID = (typeof window.franchise_id === "string" && /^\d{4}$/.test(window.franchise_id)) ? window.franchise_id : null;
+  if (MY_FID === "0000") MY_FID = C.commissionerTeam || null;
 
   // ---------- API ----------
   function arr(x) { return x == null ? [] : Array.isArray(x) ? x : [x]; }
@@ -182,9 +184,29 @@
   // Asset path: absolute URLs as-is, otherwise relative to the skin's folder.
   function asset(p) { return /^(https?:)?\/\//.test(p) ? p : BASE + String(p).replace(/^\//, ""); }
   // Link: "history" means the History page; {Y}/{L} filled in.
+  // {F} = the signed-in owner's franchise id. Visitors who aren't signed in (or before it is known)
+  // get the link without it, e.g. all rosters instead of one.
+  var F_TPLS = [];
+  function stripF(h) { return h.replace(/[?&]F=\{F\}/, function (m) { return m.charAt(0) === "?" ? "?" : ""; }).replace("?&", "?"); }
   function link(h) {
     if (h === "history") return C.historyPageUrl ? tpl(C.historyPageUrl, { Y: YEAR, L: LEAGUE }) : null;
-    return tpl(h, { Y: YEAR, L: LEAGUE });
+    if (/\{F\}/.test(h)) {
+      if (F_TPLS.indexOf(h) < 0) F_TPLS.push(h);
+      if (!MY_FID) return tpl(stripF(h), { Y: YEAR, L: LEAGUE });
+    }
+    return tpl(h, { Y: YEAR, L: LEAGUE, F: MY_FID });
+  }
+  function fillMyFranchiseLinks() {
+    if (MY_FID || !F_TPLS.length) return;
+    myFidP.then(function (fid) {
+      if (!fid) return;
+      F_TPLS.forEach(function (h) {
+        var from = tpl(stripF(h), { Y: YEAR, L: LEAGUE }), to = tpl(h, { Y: YEAR, L: LEAGUE, F: fid });
+        document.querySelectorAll(".lg-header a, .lg-icons a, .lg-footer a").forEach(function (a) {
+          if (a.getAttribute("href") === from) a.setAttribute("href", to);
+        });
+      });
+    });
   }
 
   // ---------- Icon button row ----------
@@ -297,10 +319,13 @@
   }
 
   // ---------- Tables ----------
+  // Add-on areas that draw their own layout (MFLScripts scoreboard / lineup page): leave them alone.
+  var ADDON = "#LSscoringBox, .lg-addon";
+  function inAddon(el) { return !!(el.closest && el.closest(ADDON)); }
   function wrapTables(root) {
     (root || document).querySelectorAll("table.report, table.homepagemodule, table.lg-table").forEach(function (t) {
       if (t.parentElement && t.parentElement.classList.contains("lg-scroll")) return;
-      if (t.closest(".lg-scroll, .lg-ticker")) return;
+      if (t.closest(".lg-scroll, .lg-ticker") || inAddon(t)) return;
       // Live Scoring (ajax_ls) is one big layout table that MFL reflows for phones itself: leave it alone.
       if (t.closest("#ajax_ls")) return;
       // Only wrap top-level data tables (not tables nested inside layout tables' cells that are themselves wrapped).
@@ -329,7 +354,7 @@
     myFidP.then(function (fid) {
       if (!fid) return;
       (root || document).querySelectorAll("table.report tr, table.homepagemodule tr, table.lg-table tr").forEach(function (tr) {
-        if (tr.classList.contains("lg-mine")) return;
+        if (tr.classList.contains("lg-mine") || inAddon(tr)) return;
         var links = tr.querySelectorAll("a[href], a[class]");
         for (var i = 0; i < links.length; i++) if (fidOf(links[i]) === fid) { tr.classList.add("lg-mine"); break; }
         if (tr.classList.contains("myfranchise")) tr.classList.add("lg-mine");
@@ -340,7 +365,7 @@
     if (C.franchiseIcons === false) return;
     franchises().then(function (fr) {
       (root || document).querySelectorAll("table.report td a, table.homepagemodule td a").forEach(function (a) {
-        if (a.dataset.lgIcon) return;
+        if (a.dataset.lgIcon || inAddon(a)) return;
         a.dataset.lgIcon = "1";
         var fid = fidOf(a);
         if (!fid || !fr[fid]) return;
@@ -453,7 +478,18 @@
   }
   window.addEventListener("resize", function () { clearTimeout(liveDuel.t); liveDuel.t = setTimeout(liveDuel, 150); });
 
-  function enhance(root) { wrapTables(root); highlightMine(root); addIcons(root); addPhotos(root); liveDuel(); fitSoon(); }
+  // Send Live Scoring links (ours and MFL's own menus) to the scoreboard page, when one is configured.
+  function retargetLiveScoring() {
+    if (!C.liveScoringUrl) return;
+    var to = tpl(C.liveScoringUrl, { Y: YEAR, L: LEAGUE });
+    document.querySelectorAll('a[href*="ajax_ls?L="], a[href*="ajax_ls?L%3D"]').forEach(function (a) {
+      if (a.dataset.lgLs) return;
+      a.dataset.lgLs = "1";
+      a.setAttribute("href", to);
+    });
+  }
+
+  function enhance(root) { wrapTables(root); highlightMine(root); addIcons(root); addPhotos(root); liveDuel(); retargetLiveScoring(); fitSoon(); }
 
   // ---------- Boot ----------
   function boot() {
@@ -468,6 +504,7 @@
     var nav = findNav();
     if (nav) { nav.classList.add("lg-nav"); markActive(nav); addHistoryLink(nav); placeNav(nav, host); }
     buildFooter();
+    fillMyFranchiseLinks();
     enhance(document);
     // MFL loads some content after page load (tabs, modules): enhance that too.
     if ("MutationObserver" in window) {

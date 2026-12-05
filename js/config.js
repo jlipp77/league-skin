@@ -11,12 +11,18 @@ window.LEAGUE_SKIN = Object.assign({
   // Leave null: both are read from the page URL (e.g. /2026/home/12345).
   // Set them only if auto-detection fails.
   leagueId: null,
+  // Team number of the commissioner's own team (Targaryen Dynasty), used when signed in as commissioner.
+  commissionerTeam: "0001",
   year: null,
 
   // The page that holds <div id="history"> (the History & Trophies page).
-  // MFL shows one home-page message on its own page at /{Y}/home/{L}?MODULE=MESSAGEn.
+  // MFL shows one home-page message on its own page at /{Y}/options?L={L}&O=247&SEQNO=n.
   // Used by the History icon button and the footer link. null hides those links.
-  historyPageUrl: "/{Y}/home/{L}?MODULE=MESSAGE1",
+  historyPageUrl: "/{Y}/options?L={L}&O=247&SEQNO=1",
+
+  // Page with the MFLScripts scoreboard (home-page message #2), used instead of MFL's own Live Scoring
+  // page everywhere (icon row, footer, MFL menu, ticker). null = keep MFL's Live Scoring page.
+  liveScoringUrl: "/{Y}/options?L={L}&O=247&SEQNO=2",
 
   // ---- Ticker ------------------------------------------------------------
   pollSeconds: 60,                 // never set below 60
@@ -44,11 +50,11 @@ window.LEAGUE_SKIN = Object.assign({
   // Big shortcuts under the banner (swipe sideways on phones). Reorder, remove or add.
   // icon: one of myteam lineup scores standings trades adddrop rosters schedule
   //       players draft ir history news
-  // href: {Y}=year {L}=league id. These are MFL's standard page addresses.
+  // href: {Y}=year {L}=league id {F}=the signed-in owner's team. These are MFL's standard page addresses.
   iconButtons: [
-    { label: "My Team",          icon: "myteam",    href: "/{Y}/options?L={L}&O=01" },
+    { label: "My Team",          icon: "myteam",    href: "/{Y}/options?L={L}&O=07&F={F}" },   // {F} = your own team
     { label: "Submit Lineup",    icon: "lineup",    href: "/{Y}/lineup?L={L}" },
-    { label: "Live Scoring",     icon: "scores",    href: "/{Y}/ajax_ls?L={L}" },
+    { label: "Live Scoring",     icon: "scores",    href: "/{Y}/ajax_ls?L={L}" },   // sent to liveScoringUrl when set
     { label: "Standings",        icon: "standings", href: "/{Y}/standings?L={L}" },
     { label: "Trades",           icon: "trades",    href: "/{Y}/options?L={L}&O=05" },
     { label: "Add / Drop",       icon: "adddrop",   href: "/{Y}/add_drop?L={L}" },
