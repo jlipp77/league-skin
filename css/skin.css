@@ -368,7 +368,9 @@ img.lg-ficon { background: var(--white); }
 @media (max-width: 768px) {
   .lg-nav { display: none !important; text-align: left; }
   .lg-nav li.mfl-icon { display: none !important; }
-  html.lg-nav-open .lg-nav { display: block !important; max-height: calc(100vh - var(--banner-h)); overflow-y: auto; }
+  html.lg-nav-open .lg-nav { display: block !important; height: auto !important; max-height: calc(100vh - var(--banner-h)) !important; overflow-y: auto !important; }
+  /* Onyx collapses the menu lists to max-height:0 and opens them with its own checkbox; our burger opens them instead */
+  html.lg-nav-open .lg-nav ul { max-height: none !important; overflow: visible !important; opacity: 1 !important; visibility: visible !important; }
   .lg-nav > ul, .lg-nav > div > ul { display: block !important; padding: 0; }
   .lg-nav a, .lg-nav a:link, .lg-nav li > a { min-height: var(--tap); box-sizing: border-box; display: flex; align-items: center; padding: 10px 18px !important; border-bottom: 1px solid var(--line) !important; font-size: 16px; }
   .lg-nav li ul, .lg-nav li ul ul { position: static !important; display: block !important; box-shadow: none; padding: 0 !important; border-top: 0 !important; background: rgba(0, 0, 0, .25) !important; }
@@ -578,19 +580,6 @@ tr.lg-mine > td:first-child, tr.lg-mine > th:first-child { box-shadow: inset 4px
 /* Mobile: table scrolls inside itself, first column frozen */
 .lg-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 20px; border-radius: 10px; }
 .lg-scroll > table { margin-bottom: 0 !important; }
-@media (max-width: 768px) {
-  .lg-scroll > table.lg-data { width: max-content; min-width: 100%; }
-  .lg-scroll > table caption { position: sticky; left: 0; max-width: calc(100vw - 32px); box-sizing: border-box; }
-  .lg-scroll > table td:first-child, .lg-scroll > table th:first-child {
-    position: sticky; left: 0; z-index: 1;
-    box-shadow: 2px 0 0 rgba(0, 0, 0, .3);
-  }
-  .lg-scroll > table tr > td:first-child { background: var(--card); }
-  .lg-scroll > table tr > th:first-child { background: #172844; }
-  .lg-scroll > table tr.eventablerow > td:first-child,
-  .lg-scroll > table.lg-table tbody tr:nth-child(even) > td:first-child { background: var(--card-2); }
-  .lg-scroll > table tr.lg-mine > td:first-child { background: #2a1a2c !important; box-shadow: inset 4px 0 0 var(--red), 2px 0 0 rgba(0, 0, 0, .3); }
-  table.report th, table.lg-data > tbody > tr > td, table.lg-data > tr > td { white-space: nowrap; }
 }
 
 /* ---------- Buttons & forms ---------- */
@@ -853,9 +842,8 @@ td.ficonname > a { margin-right: 10px; }
 td[id^="division"] { height: auto !important; padding: 16px 10px !important; text-align: center; position: static !important; background: transparent !important; box-shadow: none !important; }
 img.standingslogo { width: auto !important; height: auto !important; max-width: 100% !important; max-height: 200px !important; margin: 0 auto !important; display: block; }
 @media (max-width: 768px) {
-  /* Table scrolls sideways on phones: pin the logo to the visible left edge */
-  td[id^="division"] { text-align: left; }
-  img.standingslogo { margin: 0 !important; position: sticky; left: 12px; max-width: calc(100vw - 80px) !important; max-height: 150px !important; }
+  td[id^="division"] { padding: 10px 4px !important; }
+  img.standingslogo { max-height: 130px !important; }
 }
 
 /* ---------- Live Scoring (ajax_ls) ----------
@@ -871,13 +859,77 @@ img.standingslogo { width: auto !important; height: auto !important; max-width: 
   #ajax_ls table.report td, #ajax_ls table.report th { padding: 2px 3px !important; }
   #ajax_ls #other_games td { padding: 2px !important; }
 }
-/* Rosters on phones: let long names wrap so the pinned player column doesn't fill the screen
-   (leagues with salary/contract columns scroll sideways). */
-@media (max-width: 768px) {
-  .lg-scroll > table.lg-data td.player { white-space: normal !important; width: 150px; min-width: 150px !important; max-width: 160px; }
-  td.player .lg-pname { white-space: normal; line-height: 1.25; }
-}
 /* Don't double the side padding when MFL nests #contentframe inside .pagebody; tighter on phones. */
 .pagebody #contentframe { padding-left: 0; padding-right: 0; }
 @media (max-width: 768px) { .pagebody { padding-left: 10px; padding-right: 10px; } }
 #ajax_ls table.report > tbody > tr > td, #ajax_ls table.report > tr > td { vertical-align: top; }
+
+/* =====================================================================
+   PHONE LAYOUT: everything fits the screen width (no sideways scrolling),
+   compact type and spacing so more fits on each screen.
+   ===================================================================== */
+@media (max-width: 768px) {
+  body { font-size: 14px; }
+  /* header area */
+  :root { --banner-h: 56px; }
+  .lg-header__logo { width: 38px; height: 38px; }
+  .lg-icons { padding: 4px 2px; }
+  .lg-icons a, .lg-icons a:link, .lg-icons a:visited { width: 66px; padding: 6px 2px; font-size: 10.5px; gap: 4px; }
+  .lg-icons svg { width: 22px; height: 22px; }
+  table.pageheader td.pagetitle h1 { font-size: 20px !important; margin: 4px 0 6px !important; line-height: 1.1; }
+  table.pageheader td.welcome { font-size: 12px; }
+  .pagebody { padding-top: 6px !important; }
+  /* home tabs + module titles */
+  .myfantasyleague_tabmenu li a { font-size: 13px !important; padding: 8px 10px !important; }
+  table.report caption, table.homepagemodule caption, div.mobile-wrap caption { font-size: 16px !important; padding: 8px 10px !important; }
+  /* tables fit the screen */
+  .lg-scroll { overflow-x: auto; margin-bottom: 14px; }
+  .lg-scroll > table, table.report, table.homepagemodule { width: 100% !important; min-width: 0 !important; max-width: 100%; table-layout: auto !important; font-size: 13px; }
+  table.report td, table.homepagemodule td, table.report th, table.homepagemodule th, .lg-table td, .lg-table th {
+    height: auto !important; padding: 6px 4px !important; white-space: normal !important; min-width: 0 !important;
+  }
+  table.report th, table.homepagemodule th { font-size: 11px !important; letter-spacing: 0.02em; line-height: 1.15; }
+  table.lg-data td.lg-num { white-space: nowrap !important; padding-left: 3px !important; padding-right: 3px !important; }
+  table.lg-data th { padding-left: 3px !important; padding-right: 3px !important; }
+  table.report td:first-child, table.homepagemodule td:first-child { padding-left: 8px !important; }
+  /* team names: small logo, name wraps */
+  td.ficonname, td.ficonname a { white-space: normal !important; }
+  .lg-ficon, img.franchiseicon { width: 26px !important; height: 26px !important; min-width: 26px; font-size: 10px; margin-right: 6px !important; }
+  td.ficonname img.franchiseicon { width: 30px !important; height: 30px !important; }
+  /* rosters */
+  td.player { width: auto !important; }
+  td.player .lg-pname { white-space: normal; line-height: 1.2; }
+  .lg-pphoto { width: 30px !important; height: 30px !important; margin-right: 6px !important; flex: none; }
+  table.two_column_layout, table.two_column_layout > tbody > tr > td { width: 100% !important; padding: 0 !important; }
+  /* buttons/forms a bit smaller */
+  input[type="submit"], input[type="button"], .button { font-size: 14px; padding: 8px 14px; }
+}
+@media (max-width: 768px) {
+  /* MFL's page title block: stack "Guest (Login)" above the title instead of overlapping it */
+  table.pageheader, table.pageheader > tbody, table.pageheader > tbody > tr, table.pageheader td.welcome, table.pageheader td.pagetitle { display: block !important; width: auto !important; position: static !important; }
+  table.pageheader td.welcome { text-align: right; padding: 2px 4px 0 !important; height: auto !important; }
+  table.pageheader td.pagetitle { text-align: center; padding: 0 !important; }
+  /* form fields never wider than the screen */
+  input[type="text"], input[type="password"], input[type="email"], input[type="number"], select, textarea { max-width: 100% !important; box-sizing: border-box; }
+  .pagebody form input[type="text"], .pagebody form input[type="password"] { width: 100% !important; min-width: 0 !important; }
+}
+/* Live Scoring on phones: both teams' scoreboards side by side (see liveDuel in skin.js) */
+.lg-duel { display: flex; align-items: stretch; gap: 4px; margin: 4px 0 6px; }
+.lg-duel > table { flex: 1 1 50%; width: 50% !important; min-width: 0; font-size: 12px; background: var(--card-2) !important; border-radius: 8px; }
+.lg-duel td { padding: 2px 3px !important; vertical-align: middle !important; }
+.lg-duel .ls_team_name { font-size: 13px; line-height: 1.15; font-weight: 700; }
+.lg-duel .ls_team_points { font-size: 17px; font-weight: 700; }
+.lg-duel #ficon_away img, .lg-duel #ficon_home img { width: 30px !important; height: 30px !important; }
+.lg-duel-label { font: 700 15px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: .04em; color: var(--white); padding: 12px 6px 6px; border-top: 3px solid var(--red); margin-top: 8px; }
+.lg-duel #marquee_home td.ls_marquee_label { display: none; }   /* labels shown once, from the left team */
+.lg-duel #marquee_away td.ls_marquee_label { white-space: normal !important; font-size: 11px; color: var(--muted); }
+.lg-duel td.ls_marquee_value { white-space: nowrap !important; font-weight: 700; }
+.lg-duel > #marquee_away { flex-basis: 58%; width: 58% !important; }
+.lg-duel > #marquee_home { flex-basis: 42%; width: 42% !important; }
+.lg-duel tr:first-child > td { height: 44px !important; }
+.lg-duel tr:not(:first-child) > td { height: 22px !important; line-height: 1.1; }
+.lg-duel #marquee_away td.ls_marquee_label { white-space: nowrap !important; }
+.lg-duel { align-items: flex-start; }
+.lg-duel tr:first-child > td { height: 48px !important; }
+.lg-duel .ls_team_name { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lg-duel td { background: transparent !important; border: 0 !important; }
