@@ -549,7 +549,82 @@
   }
   setInterval(function () { if (!document.hidden) winProb(); }, 15000);
 
-  function enhance(root) { wrapTables(root); highlightMine(root); addIcons(root); addPhotos(root); liveDuel(); retargetLiveScoring(); winProb(); fitSoon(); }
+  // ---------- Injury badges on Submit Lineup ----------
+  // The MFLScripts lineup add-on only shows injuries when another site-wide add-on is installed.
+  // Read MFL's official injury list instead and put a small badge (Q, O, D, I, S) on each player's photo.
+  var INJ_CODE = { QUESTIONABLE: "Q", DOUBTFUL: "D", OUT: "O", SUSPENDED: "S", PROBABLE: "P", HOLDOUT: "H",
+                   IR: "I", "IR-R": "I", "IR-PUP": "I", "IR-NFI": "I", "COVID-IR": "C" };
+  var injP = null;
+  function isLineupPage() {
+    return window.thisProgram === "lineup" || /\/lineup\b/.test(location.pathname) ||
+           (/\/options\b/.test(location.pathname) && /[?&]O=02\b/.test(location.search));
+  }
+  function loadInjuries() {
+    if (injP) return injP;
+    var key = "lg-inj-" + YEAR;
+    try {
+      var c = JSON.parse(sessionStorage.getItem(key) || "null");
+      if (c && Date.now() - c.t < 10 * 60000) return (injP = Promise.resolve(c.m));
+    } catch (e) {}
+    injP = fetch("https://api.myfantasyleague.com/" + YEAR + "/export?TYPE=injuries&JSON=1", { credentials: "omit" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var list = (d && d.injuries && d.injuries.injury) || [], m = {};
+        if (!Array.isArray(list)) list = [list];
+        list.forEach(function (i) {
+          var st = String(i.status || "").toUpperCase(), code = INJ_CODE[st];
+          if (code) m[i.id] = { c: code, s: i.status, d: i.details || "" };
+        });
+        try { sessionStorage.setItem(key, JSON.stringify({ t: Date.now(), m: m })); } catch (e) {}
+        return m;
+      })
+      .catch(function () { injP = null; return {}; });
+    return injP;
+  }
+  function playerIdFromLink(a) {
+    var h = a.getAttribute("href") || "", m = h.match(/launch_player_modal\(\s*'?\d+'?\s*,\s*'?(\d+)/) || h.match(/[?&]P=(\d+)/);
+    return m ? m[1] : null;
+  }
+  function injuryBadges() {
+    if (!isLineupPage()) return;
+    var links = document.querySelectorAll('td.player a[href*="launch_player_modal"], td.player a[href*="P="]');
+    if (!links.length) return;
+    loadInjuries().then(function (m) {
+      links.forEach(function (a) {
+        var pid = playerIdFromLink(a), inj = pid && m[pid];
+        var row = a.closest("tr");
+        if (!row || !inj || row.querySelector(".lg-inj")) return;
+        var b = document.createElement("span");
+        b.className = "warning moved-warning lg-inj lg-inj-" + inj.c;   // same markup the add-on uses, so it gets the add-on's badge style
+        b.textContent = inj.c;
+        b.title = inj.s + (inj.d ? " (" + inj.d + ")" : "");
+        var photo = row.querySelector("td.pphoto");
+        if (photo) {
+          photo.classList.add("lg-inj-host"); photo.appendChild(b);
+          // Pin to the photo's bottom-right corner, however wide the cell is.
+          var img = photo.querySelector("img");
+          if (img) {
+            var place = function () {
+              if (!img.offsetWidth) return;
+              b.style.right = "auto"; b.style.bottom = "auto";
+              b.style.left = (img.offsetLeft + img.offsetWidth - b.offsetWidth - 2) + "px";
+              b.style.top = (img.offsetTop + img.offsetHeight - b.offsetHeight - 2) + "px";
+            };
+            b._lgPlace = place;
+            place();
+            if (!img.complete) img.addEventListener("load", place, { once: true });
+          }
+        }
+        else { b.classList.remove("moved-warning"); b.classList.add("lg-inj-inline"); a.parentNode.insertBefore(b, a.nextSibling); }
+      });
+    });
+  }
+
+  window.addEventListener("resize", function () {
+    document.querySelectorAll(".lg-inj").forEach(function (b) { if (b._lgPlace) b._lgPlace(); });
+  });
+
+  function enhance(root) { wrapTables(root); highlightMine(root); addIcons(root); addPhotos(root); liveDuel(); retargetLiveScoring(); winProb(); injuryBadges(); fitSoon(); }
 
   // ---------- Boot ----------
   function boot() {
