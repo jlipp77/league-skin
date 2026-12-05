@@ -307,7 +307,13 @@
       // Tables with column headers are data (keep rows on one line, scroll sideways on phones);
       // tables without are text boxes (let them wrap).
       var hasHead = Array.prototype.some.call(t.rows, function (r) { return r.parentNode.closest("table") === t && r.querySelector(":scope > th"); });
-      if (hasHead) t.classList.add("lg-data");
+      if (hasHead) {
+        t.classList.add("lg-data");
+        // Short values (scores, records, ranks) stay on one line on phones; longer text may wrap.
+        Array.prototype.forEach.call(t.querySelectorAll("td"), function (td) {
+          if (td.closest("table") === t && td.textContent.trim().length <= 10 && !td.querySelector("table")) td.classList.add("lg-num");
+        });
+      }
       var w = document.createElement("div");
       w.className = "lg-scroll";
       t.parentNode.insertBefore(w, t);
@@ -391,7 +397,63 @@
     });
   }
 
-  function enhance(root) { wrapTables(root); highlightMine(root); addIcons(root); addPhotos(root); }
+  // Phones: a table that is only a little too wide is scaled down to fit the screen (like a printed page),
+  // so nothing needs sideways scrolling. Very wide tables (e.g. 20+ stat columns) would become unreadable,
+  // so below MIN_FIT they keep sideways scrolling instead.
+  var MIN_FIT = 0.66, PHONE = window.matchMedia ? window.matchMedia("(max-width: 768px)") : { matches: false };
+  function fitTables() {
+    document.querySelectorAll(".lg-scroll > table").forEach(function (t) {
+      t.style.zoom = "";
+      if (!PHONE.matches) return;
+      var box = t.parentElement, avail = box.clientWidth, need = t.scrollWidth;
+      if (!avail || need <= avail + 1) return;
+      var z = Math.floor((avail / need) * 100) / 100;
+      if (z >= MIN_FIT) t.style.zoom = z;
+    });
+  }
+  var fitTimer;
+  function fitSoon() { clearTimeout(fitTimer); fitTimer = setTimeout(fitTables, 120); }
+  window.addEventListener("resize", fitSoon);
+  window.addEventListener("load", fitSoon);
+  document.addEventListener("click", fitSoon);   // e.g. switching home-page tabs reveals hidden tables
+
+  // Live Scoring on phones: MFL stacks the two teams (team 1 + lineup, then team 2 + lineup far below).
+  // Put both teams' scoreboards side by side at the top, then label each lineup. Only existing MFL
+  // elements are moved (same ids), so MFL's live updates keep working.
+  function liveDuel() {
+    var ma = document.getElementById("marquee_away"), mh = document.getElementById("marquee_home");
+    var ra = document.getElementById("roster_away"), rh = document.getElementById("roster_home");
+    if (!ma || !mh || !ra || !rh) return;
+    var cellA = ra.closest("td.mobile-view") || ra.parentNode, cellH = rh.closest("td.mobile-view") || rh.parentNode;
+    var duel = document.querySelector(".lg-duel");
+    var stacked = cellA !== cellH && getComputedStyle(cellA).display === "block";
+    if (!stacked) {   // wide screen: put MFL's layout back the way it was
+      if (duel) { cellA.insertBefore(ma, ra); cellH.insertBefore(mh, rh); duel.remove(); }
+      document.querySelectorAll(".lg-duel-label").forEach(function (l) { l.remove(); });
+      return;
+    }
+    if (!duel) {
+      duel = document.createElement("div");
+      duel.className = "lg-duel";
+      cellA.insertBefore(duel, cellA.firstChild);
+    }
+    if (ma.parentNode !== duel) duel.appendChild(ma);
+    if (mh.parentNode !== duel) duel.appendChild(mh);
+    [[ra, "fname_away"], [rh, "fname_home"]].forEach(function (x) {
+      var lab = x[0].previousElementSibling;
+      if (!lab || !lab.classList.contains("lg-duel-label")) {
+        lab = document.createElement("div");
+        lab.className = "lg-duel-label";
+        x[0].parentNode.insertBefore(lab, x[0]);
+      }
+      var src = document.getElementById(x[1]);
+      var txt = src ? src.textContent.trim() : "";
+      if (lab.textContent !== txt) lab.textContent = txt;
+    });
+  }
+  window.addEventListener("resize", function () { clearTimeout(liveDuel.t); liveDuel.t = setTimeout(liveDuel, 150); });
+
+  function enhance(root) { wrapTables(root); highlightMine(root); addIcons(root); addPhotos(root); liveDuel(); fitSoon(); }
 
   // ---------- Boot ----------
   function boot() {
