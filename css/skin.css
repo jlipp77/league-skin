@@ -583,7 +583,7 @@ tr.lg-mine > td:first-child, tr.lg-mine > th:first-child { box-shadow: inset 4px
 }
 
 /* ---------- Buttons & forms ---------- */
-input[type="submit"], input[type="button"], button:not(.lg-burger):not(.lg-plain), .button, a.lg-btn {
+input[type="submit"], input[type="button"], button:not(.lg-burger):not(.lg-plain):not(#LSscoringBox *), .button, a.lg-btn {
   appearance: none;
   -webkit-appearance: none;
   display: inline-flex;
@@ -602,7 +602,7 @@ input[type="submit"], input[type="button"], button:not(.lg-burger):not(.lg-plain
   cursor: pointer;
   transition: filter .15s;
 }
-input[type="submit"]:hover, input[type="button"]:hover, button:not(.lg-burger):not(.lg-plain):hover, .button:hover, a.lg-btn:hover { filter: brightness(1.12); }
+input[type="submit"]:hover, input[type="button"]:hover, button:not(.lg-burger):not(.lg-plain):not(#LSscoringBox *):hover, .button:hover, a.lg-btn:hover { filter: brightness(1.12); }
 input[type="reset"], .button.secondary, a.lg-btn--secondary, button.lg-btn--secondary {
   background: transparent !important;
   color: var(--white) !important;
