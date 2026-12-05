@@ -18,7 +18,7 @@ window.LEAGUE_SKIN = Object.assign({
   // The page that holds <div id="history"> (the History & Trophies page).
   // MFL shows one home-page message on its own page at /{Y}/options?L={L}&O=247&SEQNO=n.
   // Used by the History icon button and the footer link. null hides those links.
-  historyPageUrl: "/{Y}/options?L={L}&O=247&SEQNO=1",
+  historyPageUrl: "/{Y}/options?L={L}&O=247&SEQNO=3",
 
   // Page with the MFLScripts scoreboard (home-page message #2), used instead of MFL's own Live Scoring
   // page everywhere (icon row, footer, MFL menu, ticker). null = keep MFL's Live Scoring page.
