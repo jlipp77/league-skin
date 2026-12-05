@@ -992,3 +992,7 @@ td.pphoto.lg-inj-host { position: relative; }
   background: red; color: #fff; font-size: 0.625rem; font-weight: 400; text-align: center; cursor: help;
 }
 .lg-inj.lg-inj-inline { position: static; display: inline-block; margin-left: 6px; vertical-align: middle; }
+/* Submit Lineup: no rank tags (#7, #N/A) over the photos, and hide MFL's own plain injury letter
+   (td.inj) on rows that already have our red badge, so each player shows one badge. */
+#body_lineup td.pos-rank { display: none !important; }
+#body_lineup tr:has(.lg-inj) td.inj b.warning { display: none !important; }
