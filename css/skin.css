@@ -933,3 +933,44 @@ img.standingslogo { width: auto !important; height: auto !important; max-width: 
 .lg-duel tr:first-child > td { height: 48px !important; }
 .lg-duel .ls_team_name { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .lg-duel td { background: transparent !important; border: 0 !important; }
+
+/* ===================== MFLSCRIPTS SCOREBOARD (message #2) ===================== */
+/* Logos: keep their shape (the add-on stretches them to fill a box). */
+#LSscoringBox .franchise-icon img {
+  width: auto !important; height: auto !important;
+  max-width: 100% !important; max-height: 140px !important;
+  object-fit: contain !important; aspect-ratio: auto !important;
+}
+#lsmShowHide .franchise-icon-scroll img, .matchup-box-scroll .franchise-icon-scroll img {
+  width: 48px !important; height: 48px !important;
+  max-width: 48px !important; max-height: 48px !important;
+  object-fit: contain !important;
+}
+/* Score: plain number, no flip-digit tiles. */
+#LSscoringBox div.franchise-score {
+  display: block !important; text-align: center !important;
+  font-family: "Oswald", "Inter", sans-serif; line-height: 1.1;
+  background: none !important; border: 0 !important; box-shadow: none !important;
+}
+#LSscoringBox div.franchise-score span.blank { display: none !important; }
+#LSscoringBox div.franchise-score span,
+#LSscoringBox div.franchise-score span a {
+  display: inline !important; width: auto !important; min-width: 0 !important; height: auto !important;
+  padding: 0 !important; margin: 0 !important; border: 0 !important; box-shadow: none !important;
+  background: none !important; border-radius: 0 !important;
+  font-size: 44px !important; font-weight: 700 !important; color: var(--text, #fff) !important;
+}
+#LSscoringBox div.franchise-score span:before, #LSscoringBox div.franchise-score span:after,
+#LSscoringBox div.franchise-score span a:before, #LSscoringBox div.franchise-score span a:after {
+  display: none !important; content: none !important;
+}
+/* Win probability (copied from MFL's own Live Scoring numbers by skin.js). */
+#LSscoringBox .lg-winprob { text-align: center; margin: 4px 0 6px; font-size: 13px; color: var(--muted, #aab4c3); }
+#LSscoringBox .lg-winprob b { color: var(--text, #fff); font-size: 15px; margin-left: 4px; }
+@media (max-width: 700px) {
+  #LSscoringBox .franchise-icon img { max-height: 70px !important; }
+  #lsmShowHide .franchise-icon-scroll img, .matchup-box-scroll .franchise-icon-scroll img { width: 32px !important; height: 32px !important; max-width: 32px !important; max-height: 32px !important; }
+  #LSscoringBox div.franchise-score span, #LSscoringBox div.franchise-score span a { font-size: 28px !important; }
+  #LSscoringBox .lg-winprob { font-size: 11px; }
+  #LSscoringBox .lg-winprob-label { display: block; }
+}
